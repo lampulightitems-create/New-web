@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="si" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAMPU LIGHT ITEMS - පැමිණීම සහ වැටුප් කළමනාකරණය</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Sinhala"', 'Inter', 'sans-serif'],
+            num: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Noto Sans Sinhala', 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      overscroll-behavior-y: none;
+    }
+    .font-num { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom Print Styles for A4 Paysheet */
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .a4-sheet {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 0 !important;
+        margin: 0 0 12mm 0 !important;
+        padding: 10mm !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .a4-sheet.page-break {
+        page-break-after: always;
+        break-after: page;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b1120] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- ================= SUPER COMPACT STICKY TOP HEADER (~88px total) ================= -->
+  <header class="no-print sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-3xl mx-auto px-3 py-2 space-y-1.5">
+      <!-- Row 1: Brand + Month/Cycle Selector + Backup Icon -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-xs shadow shrink-0">
+            <i data-lucide="lightbulb" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0 leading-tight">
+            <h1 class="text-sm font-extrabold tracking-tight text-white truncate">LAMPU LIGHT</h1>
+            <p id="cycle-range-text" class="text-[10px] font-num text-cyan-300 truncate">2026-11-26 → 2026-12-25</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <input id="global-salary-month" type="month" onchange="onGlobalMonthChange()"
+            class="bg-slate-800/90 border border-slate-700 text-cyan-300 font-num font-bold text-xs rounded-lg px-2 py-1 outline-none focus:border-cyan-500 cursor-pointer w-[124px]" />
+          <button onclick="openBackupModal()" title="Backup / Restore"
+            class="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-emerald-400 hover:bg-slate-700 active:scale-95 transition">
+            <i data-lucide="database-backup" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Ultra-compact single horizontal KPI strip -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-lg px-2 py-1 flex flex-col leading-tight">
+          <span class="text-[9px] text-slate-400 font-medium truncate">දළ වැටුප (Gross)</span>
+          <span id="kpi-gross" class="text-xs font-bold font-num text-cyan-300 truncate">Rs. 0</span>
+        </div>
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-lg px-2 py-1 flex flex-col leading-tight">
+          <span class="text-[9px] text-slate-400 font-medium truncate">අඩුකිරීම් (Deduct)</span>
+          <span id="kpi-deduct" class="text-xs font-bold font-num text-rose-400 truncate">Rs. 0</span>
+        </div>
+        <div class="bg-gradient-to-r from-emerald-600/25 to-cyan-600/20 border border-emerald-500/40 rounded-lg px-2 py-1 flex flex-col leading-tight">
+          <span class="text-[9px] text-emerald-300 font-semibold truncate">මුළු වැටුප (Net)</span>
+          <span id="kpi-net" class="text-xs font-extrabold font-num text-white truncate">Rs. 0</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT AREA (Generous pb-24 for fixed bottom nav) ================= -->
+  <main class="max-w-3xl mx-auto px-3 pt-3 pb-24">
+
+    <!-- ========== TAB 1: ATTENDANCE (පැමිණීම) ========== -->
+    <section id="tab-attendance" class="tab-panel space-y-3">
+      <!-- Compact Date Picker & Quick Stats Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <button onclick="shiftAttendanceDate(-1)" class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <input id="att-date" type="date" onchange="renderAttendanceList()"
+              class="bg-slate-950 border border-slate-700 text-white font-num font-bold text-sm rounded-xl px-3 py-1.5 outline-none focus:border-cyan-500" />
+            <button onclick="shiftAttendanceDate(1)" class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <button onclick="setAttendanceToday()" class="px-2.5 py-1.5 rounded-xl bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 text-xs font-bold active:scale-95 transition">
+            අද
+          </button>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
+          <span id="att-day-label" class="font-semibold text-slate-300"></span>
+          <span id="att-marked-count" class="font-num text-emerald-400 font-semibold"></span>
+        </div>
+      </div>
+
+      <!-- Employee Attendance Cards (Big easy-to-tap Full/Half/Absent buttons) -->
+      <div id="attendance-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ========== TAB 2: DEDUCTIONS / ADVANCES / BONUS ========== -->
+    <section id="tab-adjustments" class="tab-panel hidden space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="adj-form-title" class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i>
+            අලුත් සටහනක් එක් කරන්න
+          </h2>
+          <button id="adj-cancel-edit" onclick="resetAdjForm()" class="hidden text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg bg-slate-800">
+            අවලංගු කරන්න
+          </button>
+        </div>
+
+        <form onsubmit="saveAdjustment(event)" class="space-y-2.5">
+          <input type="hidden" id="adj-edit-id" value="" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">දිනය (Date)</label>
+              <input id="adj-date" type="date" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-num text-white outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">සේවකයා (Employee)</label>
+              <select id="adj-employee" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white outline-none focus:border-cyan-500"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">වර්ගය (Type)</label>
+              <select id="adj-type" onchange="toggleReasonRequirement()" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white outline-none focus:border-cyan-500">
+                <option value="deduction">අඩු කිරීමක් (Deduction)</option>
+                <option value="advance">අත්තිකාරම් (Advance)</option>
+                <option value="bonus">බෝනස් (Bonus)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">මුදල (Rs.)</label>
+              <input id="adj-amount" type="number" min="1" step="any" placeholder="0" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-num font-bold text-white outline-none focus:border-cyan-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">හේතුව / විස්තරය (Reason)</label>
+            <input id="adj-reason" type="text" placeholder="උදා: ප්‍රමාද වීම, අත්තිකාරම්..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-cyan-500" />
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-sm shadow-lg active:scale-[0.99] transition flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span id="adj-submit-text">සුරකින්න (Save)</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- List of entries in current cycle -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold text-slate-300">මෙම මාසයේ සටහන් (Current Cycle)</h3>
+          <span id="adj-count-badge" class="text-[10px] font-num bg-slate-800 text-cyan-300 px-2 py-0.5 rounded-full">0</span>
+        </div>
+        <div id="adj-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 3: PAYSHEET (A4 PDF PRINT) ========== -->
+    <section id="tab-paysheet" class="tab-panel hidden space-y-3">
+      <div class="no-print bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-1 min-w-[180px]">
+          <label class="text-xs text-slate-400 shrink-0">සේවකයා:</label>
+          <select id="paysheet-employee" onchange="renderPaysheets()"
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold text-white outline-none focus:border-cyan-500">
+            <option value="all">සියලුම සේවකයින් (All Staff)</option>
+          </select>
+        </div>
+        <button onclick="window.print()"
+          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow flex items-center gap-1.5 active:scale-95 transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          Print / PDF Save
+        </button>
+      </div>
+
+      <!-- Live A4 Paysheet Preview Area -->
+      <div id="print-area" class="space-y-4"></div>
+    </section>
+
+    <!-- ========== TAB 4: SUMMARY / CHARTS ========== -->
+    <section id="tab-summary" class="tab-panel hidden space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-cyan-400"></i>
+            වැටුප් බෙදීයාම (Net Salary Chart)
+          </h2>
+          <span class="text-[10px] text-slate-400 font-num" id="chart-cycle-badge"></span>
+        </div>
+        <div class="relative h-64 w-full flex items-center justify-center">
+          <canvas id="salaryChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <h3 class="text-xs font-bold text-slate-300 mb-2.5">සේවකයින් අනුව සම්පූර්ණ සාරාංශය</h3>
+        <div id="summary-breakdown-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ========== TAB 5: STAFF (සේවකයින්) ========== -->
+    <section id="tab-employees" class="tab-panel hidden space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="emp-form-title" class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4 text-cyan-400"></i>
+            නව සේවකයෙකු ලියාපදිංචි කරන්න
+          </h2>
+          <button id="emp-cancel-edit" onclick="resetEmpForm()" class="hidden text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg bg-slate-800">
+            අවලංගු කරන්න
+          </button>
+        </div>
+
+        <form onsubmit="saveEmployee(event)" class="space-y-2.5">
+          <input type="hidden" id="emp-edit-id" value="" />
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">නම (Name)</label>
+              <input id="emp-name" type="text" required placeholder="උදා: Anjana"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">තනතුර (Role)</label>
+              <input id="emp-role" type="text" placeholder="උදා: Staff / Helper"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white outline-none focus:border-cyan-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">දුරකථන (Phone)</label>
+              <input id="emp-phone" type="tel" placeholder="07X..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-num text-white outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Full Day (Rs.)</label>
+              <input id="emp-full-rate" type="number" min="0" required placeholder="1500"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-num font-bold text-white outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Half Day (Rs.)</label>
+              <input id="emp-half-rate" type="number" min="0" required placeholder="750"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-num font-bold text-white outline-none focus:border-cyan-500" />
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-sm shadow-lg active:scale-[0.99] transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle" class="w-4 h-4"></i>
+            <span id="emp-submit-text">සේවකයා සුරකින්න</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold text-slate-300">ලියාපදිංචි සේවකයින්</h3>
+          <span id="emp-count-badge" class="text-[10px] font-num bg-slate-800 text-cyan-300 px-2 py-0.5 rounded-full">0</span>
+        </div>
+        <div id="employee-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= FIXED BOTTOM NAVIGATION BAR (Mobile-first) ================= -->
+  <nav class="no-print fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.4)]">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 h-16">
+      <button data-tab="attendance" onclick="switchTab('attendance')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition">
+        <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+        <span>පැමිණීම</span>
+      </button>
+      <button data-tab="adjustments" onclick="switchTab('adjustments')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition">
+        <i data-lucide="wallet" class="w-5 h-5"></i>
+        <span>අඩු/බෝනස්</span>
+      </button>
+      <button data-tab="paysheet" onclick="switchTab('paysheet')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition">
+        <i data-lucide="file-text" class="w-5 h-5"></i>
+        <span>Paysheet</span>
+      </button>
+      <button data-tab="summary" onclick="switchTab('summary')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition">
+        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+        <span>සාරාංශය</span>
+      </button>
+      <button data-tab="employees" onclick="switchTab('employees')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition">
+        <i data-lucide="users" class="w-5 h-5"></i>
+        <span>සේවකයින්</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= BACKUP / RESTORE MODAL ================= -->
+  <div id="backup-modal" class="no-print hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="database-backup" class="w-4 h-4 text-emerald-400"></i>
+          Backup &amp; Restore
+        </h3>
+        <button onclick="closeBackupModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        ඔබගේ සියලුම සේවක, පැමිණීම් සහ වැටුප් දත්ත JSON ගොනුවක් ලෙස Download කර සුරැකිය හැක.
+      </p>
+      <div class="space-y-2">
+        <button onclick="exportBackupJSON()"
+          class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Backup Download (JSON)
+        </button>
+        <label class="w-full py-2.5 rounded-xl bg-slate-800 border border-slate-600 hover:bg-slate-700 text-cyan-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          Restore Backup (JSON)
+          <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+      </div>
+      <p class="text-[10px] text-center text-slate-500">LAMPU LIGHT ITEMS • Local Auto-Save සක්‍රීයයි</p>
+    </div>
+  </div>
+
+  <!-- ================= TOAST MESSAGE ================= -->
+  <div id="toast" class="no-print fixed top-24 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold shadow-xl"></div>
+
+  <!-- ================= APPLICATION LOGIC ================= -->
+  <script>
+    const STORAGE_KEY = 'lampu_light_payroll_v1';
+    let salaryChartInstance = null;
+    let activeTab = 'attendance';
+
+    const SHOP_INFO = {
+      name: 'LAMPU LIGHT ITEMS',
+      address: '57/3 Gonagaldeniya, Waharaka',
+      phone: '0788 954 970'
+    };
+
+    const DEFAULT_STATE = {
+      employees: [
+        { id: 'emp_anjana', name: 'Anjana', role: 'Staff', phone: '', fullRate: 2000, halfRate: 1000 },
+        { id: 'emp_niduk', name: 'Niduk', role: 'Staff', phone: '', fullRate: 1800, halfRate: 900 },
+        { id: 'emp_nawam', name: 'Nawam', role: 'Staff', phone: '', fullRate: 1800, halfRate: 900 }
+      ],
+      attendance: {}, // { 'YYYY-MM-DD': { 'emp_id': 'full' | 'half' | 'absent' } }
+      adjustments: [] // [{ id, date, empId, type: 'deduction'|'advance'|'bonus', amount, reason }]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.employees)) parsed.employees = [...DEFAULT_STATE.employees];
+        if (!parsed.attendance || typeof parsed.attendance !== 'object') parsed.attendance = {};
+        if (!Array.isArray(parsed.adjustments)) parsed.adjustments = [];
+        return parsed;
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('දත්ත සුරැකීමේ දෝෂයක්!', 'bg-rose-600');
+      }
+    }
+
+    function showToast(msg, bgClass = 'bg-emerald-600') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `no-print fixed top-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-white text-xs font-bold shadow-xl transition ${bgClass}`;
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    function fmtRs(val) {
+      const n = Number(val) || 0;
+      return 'Rs. ' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getDefaultSalaryMonth() {
+      const d = new Date();
+      // If today is 26th or later, it belongs to next month's salary cycle
+      if (d.getDate() >= 26) {
+        d.setMonth(d.getMonth() + 1);
+      }
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getCycleRange(monthStr) {
+      const [yStr, mStr] = (monthStr || getDefaultSalaryMonth()).split('-');
+      const y = parseInt(yStr, 10);
+      const m = parseInt(mStr, 10); // 1-12
+      let prevY = y;
+      let prevM = m - 1;
+      if (prevM === 0) { prevM = 12; prevY = y - 1; }
+      const start = `${prevY}-${String(prevM).padStart(2, '0')}-26`;
+      const end = `${y}-${String(m).padStart(2, '0')}-25`;
+      return { start, end };
+    }
+
+    function calculateEmployeeCycle(emp, monthStr) {
+      const { start, end } = getCycleRange(monthStr);
+      let fullDays = 0, halfDays = 0, absentDays = 0;
+
+      Object.keys(state.attendance).forEach(dateStr => {
+        if (dateStr >= start && dateStr <= end) {
+          const st = state.attendance[dateStr]?.[emp.id];
+          if (st === 'full') fullDays++;
+          else if (st === 'half') halfDays++;
+          else if (st === 'absent') absentDays++;
+        }
+      });
+
+      const fullRate = Number(emp.fullRate) || 0;
+      const halfRate = Number(emp.halfRate) || 0;
+      const attendanceEarnings = (fullDays * fullRate) + (halfDays * halfRate);
+
+      let deductions = 0, advances = 0, bonuses = 0;
+      const deductionItems = [], advanceItems = [], bonusItems = [];
+
+      state.adjustments.forEach(item => {
+        if (item.empId === emp.id && item.date >= start && item.date <= end) {
+          const amt = Number(item.amount) || 0;
+          if (item.type === 'deduction') { deductions += amt; deductionItems.push(item); }
+          else if (item.type === 'advance') { advances += amt; advanceItems.push(item); }
+          else if (item.type === 'bonus') { bonuses += amt; bonusItems.push(item); }
+        }
+      });
+
+      const gross = attendanceEarnings + bonuses;
+      const totalDeduct = deductions + advances;
+      const net = gross - totalDeduct;
+
+      return {
+        emp, start, end,
+        fullDays, halfDays, absentDays,
+        fullRate, halfRate,
+        attendanceEarnings,
+        deductions, advances, bonuses,
+        deductionItems, advanceItems, bonusItems,
+        gross, totalDeduct, net
+      };
+    }
+
+    function refreshAll() {
+      const monthStr = document.getElementById('global-salary-month').value;
+      const { start, end } = getCycleRange(monthStr);
+      document.getElementById('cycle-range-text').textContent = `${start} → ${end}`;
+      document.getElementById('chart-cycle-badge').textContent = `${start} → ${end}`;
+
+      let totalGross = 0, totalDeduct = 0, totalNet = 0;
+      state.employees.forEach(emp => {
+        const calc = calculateEmployeeCycle(emp, monthStr);
+        totalGross += calc.gross;
+        totalDeduct += calc.totalDeduct;
+        totalNet += calc.net;
+      });
+
+      document.getElementById('kpi-gross').textContent = fmtRs(totalGross);
+      document.getElementById('kpi-deduct').textContent = fmtRs(totalDeduct);
+      document.getElementById('kpi-net').textContent = fmtRs(totalNet);
+
+      populateEmployeeDropdowns();
+      renderAttendanceList();
+      renderAdjustmentsList();
+      renderEmployeesList();
+      renderPaysheets();
+      renderSummaryTab();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function onGlobalMonthChange() {
+      refreshAll();
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-bold text-cyan-400 border-t-2 border-cyan-400 bg-slate-800/40 transition';
+        } else {
+          btn.className = 'nav-btn flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-slate-200 border-t-2 border-transparent transition';
+        }
+      });
+
+      if (tabName === 'summary') renderSummaryTab();
+      if (tabName === 'paysheet') renderPaysheets();
+    }
+
+    function populateEmployeeDropdowns() {
+      const adjSel = document.getElementById('adj-employee');
+      const prevAdj = adjSel.value;
+      adjSel.innerHTML = state.employees.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+      if (prevAdj && state.employees.some(e => e.id === prevAdj)) adjSel.value = prevAdj;
+
+      const paySel = document.getElementById('paysheet-employee');
+      const prevPay = paySel.value || 'all';
+      paySel.innerHTML = `<option value="all">සියලුම සේවකයින් (All Staff)</option>` +
+        state.employees.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+      paySel.value = (prevPay === 'all' || state.employees.some(e => e.id === prevPay)) ? prevPay : 'all';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // ================= TAB 1: ATTENDANCE =================
+    function setAttendanceToday() {
+      document.getElementById('att-date').value = getTodayISO();
+      renderAttendanceList();
+    }
+
+    function shiftAttendanceDate(days) {
+      const input = document.getElementById('att-date');
+      const d = new Date((input.value || getTodayISO()) + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      input.value = `${y}-${m}-${day}`;
+      renderAttendanceList();
+    }
+
+    function markAttendance(empId, status) {
+      const dateStr = document.getElementById('att-date').value || getTodayISO();
+      if (!state.attendance[dateStr]) state.attendance[dateStr] = {};
+      if (state.attendance[dateStr][empId] === status) {
+        delete state.attendance[dateStr][empId];
+      } else {
+        state.attendance[dateStr][empId] = status;
+      }
+      saveState();
+      refreshAll();
+    }
+
+    function renderAttendanceList() {
+      const dateStr = document.getElementById('att-date').value || getTodayISO();
+      const d = new Date(dateStr + 'T00:00:00');
+      const daysSi = ['ඉරිදා', 'සඳුදා', 'අඟහරුවාදා', 'බදාදා', 'බ්‍රහස්පතින්දා', 'සිකුරාදා', 'සෙනසුරාදා'];
+      document.getElementById('att-day-label').textContent = `${dateStr} (${daysSi[d.getDay()]})`;
+
+      const dayRec = state.attendance[dateStr] || {};
+      const markedCount = state.employees.filter(e => dayRec[e.id]).length;
+      document.getElementById('att-marked-count').textContent = `${markedCount} / ${state.employees.length} සටහන් කළා`;
+
+      const container = document.getElementById('attendance-list');
+      if (state.employees.length === 0) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">පළමුව "සේවකයින්" tab එකෙන් සේවකයින් එක් කරන්න.</div>`;
+        return;
+      }
+
+      const monthStr = document.getElementById('global-salary-month').value;
+      container.innerHTML = state.employees.map(emp => {
+        const st = dayRec[emp.id] || '';
+        const calc = calculateEmployeeCycle(emp, monthStr);
+        return `
+          <div class="bg-slate-900 border ${st ? 'border-slate-700' : 'border-slate-800'} rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-sm font-bold text-white truncate">${escapeHtml(emp.name)}</h3>
+                  <span class="text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">${escapeHtml(emp.role || 'Staff')}</span>
+                </div>
+                <p class="text-[10px] font-num text-slate-400 mt-0.5">
+                  Full: <span class="text-emerald-400 font-semibold">${calc.fullDays}</span> |
+                  Half: <span class="text-amber-400 font-semibold">${calc.halfDays}</span> |
+                  Net: <span class="text-cyan-300 font-bold">${fmtRs(calc.net)}</span>
+                </p>
+              </div>
+              ${st === 'full' ? '<span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full">FULL</span>' :
+                st === 'half' ? '<span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full">HALF</span>' :
+                st === 'absent' ? '<span class="text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-full">ABSENT</span>' :
+                '<span class="text-[10px] font-semibold bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full">Pending</span>'}
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="markAttendance('${emp.id}', 'full')"
+                class="py-2.5 rounded-xl font-bold text-xs transition active:scale-95 border ${st === 'full'
+                  ? 'bg-emerald-600 text-white border-emerald-400 shadow-lg shadow-emerald-600/30'
+                  : 'bg-slate-800/80 text-emerald-300 border-slate-700 hover:bg-slate-800'}">
+                Full Day
+              </button>
+              <button onclick="markAttendance('${emp.id}', 'half')"
+                class="py-2.5 rounded-xl font-bold text-xs transition active:scale-95 border ${st === 'half'
+                  ? 'bg-amber-500 text-slate-950 border-amber-300 shadow-lg shadow-amber-500/30'
+                  : 'bg-slate-800/80 text-amber-300 border-slate-700 hover:bg-slate-800'}">
+                Half Day
+              </button>
+              <button onclick="markAttendance('${emp.id}', 'absent')"
+                class="py-2.5 rounded-xl font-bold text-xs transition active:scale-95 border ${st === 'absent'
+                  ? 'bg-rose-600 text-white border-rose-400 shadow-lg shadow-rose-600/30'
+                  : 'bg-slate-800/80 text-rose-300 border-slate-700 hover:bg-slate-800'}">
+                Absent
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ================= TAB 2: DEDUCTIONS / ADVANCES / BONUS =================
+    function toggleReasonRequirement() {
+      const type = document.getElementById('adj-type').value;
+      const reasonInput = document.getElementById('adj-reason');
+      if (type === 'deduction') reasonInput.placeholder = 'හේතුව අනිවාර්යයෙන් සඳහන් කරන්න';
+      else if (type === 'advance') reasonInput.placeholder = 'උදා: අත්තිකාරම් මුදල්';
+      else reasonInput.placeholder = 'උදා: මාසික බෝනස්';
+    }
+
+    function saveAdjustment(e) {
+      e.preventDefault();
+      const editId = document.getElementById('adj-edit-id').value;
+      const date = document.getElementById('adj-date').value;
+      const empId = document.getElementById('adj-employee').value;
+      const type = document.getElementById('adj-type').value;
+      const amount = Number(document.getElementById('adj-amount').value);
+      const reason = document.getElementById('adj-reason').value.trim();
+
+      if (!empId || !date || amount <= 0) return;
+
+      if (editId) {
+        const idx = state.adjustments.findIndex(a => a.id === editId);
+        if (idx !== -1) state.adjustments[idx] = { id: editId, date, empId, type, amount, reason };
+        showToast('සටහන යාවත්කාලීන කරන ලදී');
+      } else {
+        state.adjustments.push({ id: 'adj_' + Date.now(), date, empId, type, amount, reason });
+        showToast('සටහන සුරකින ලදී');
+      }
+
+      saveState();
+      resetAdjForm();
+      refreshAll();
+    }
+
+    function editAdjustment(id) {
+      const item = state.adjustments.find(a => a.id === id);
+      if (!item) return;
+      document.getElementById('adj-edit-id').value = item.id;
+      document.getElementById('adj-date').value = item.date;
+      document.getElementById('adj-employee').value = item.empId;
+      document.getElementById('adj-type').value = item.type;
+      document.getElementById('adj-amount').value = item.amount;
+      document.getElementById('adj-reason').value = item.reason || '';
+      document.getElementById('adj-form-title').textContent = 'සටහන සංස්කරණය කරන්න';
+      document.getElementById('adj-submit-text').textContent = 'යාවත්කාලීන කරන්න (Update)';
+      document.getElementById('adj-cancel-edit').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteAdjustment(id) {
+      state.adjustments = state.adjustments.filter(a => a.id !== id);
+      saveState();
+      refreshAll();
+      showToast('සටහන ඉවත් කරන ලදී', 'bg-rose-600');
+    }
+
+    function resetAdjForm() {
+      document.getElementById('adj-edit-id').value = '';
+      document.getElementById('adj-date').value = getTodayISO();
+      document.getElementById('adj-amount').value = '';
+      document.getElementById('adj-reason').value = '';
+      document.getElementById('adj-form-title').innerHTML = '<i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i> අලුත් සටහනක් එක් කරන්න';
+      document.getElementById('adj-submit-text').textContent = 'සුරකින්න (Save)';
+      document.getElementById('adj-cancel-edit').classList.add('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderAdjustmentsList() {
+      const monthStr = document.getElementById('global-salary-month').value;
+      const { start, end } = getCycleRange(monthStr);
+      const items = state.adjustments
+        .filter(a => a.date >= start && a.date <= end)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      document.getElementById('adj-count-badge').textContent = items.length;
+      const list = document.getElementById('adj-list');
+      if (items.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">මෙම කාලසීමාව තුළ සටහන් කිසිවක් නැත.</p>`;
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const emp = state.employees.find(e => e.id === item.empId);
+        const typeMeta = item.type === 'bonus'
+          ? { label: 'බෝනස්', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30', sign: '+' }
+          : item.type === 'advance'
+          ? { label: 'අත්තිකාරම්', cls: 'text-amber-300 bg-amber-500/15 border-amber-500/30', sign: '-' }
+          : { label: 'අඩු කිරීම', cls: 'text-rose-300 bg-rose-500/15 border-rose-500/30', sign: '-' };
+
+        return `
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-white">${escapeHtml(emp ? emp.name : 'Unknown')}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${typeMeta.cls}">${typeMeta.label}</span>
+                <span class="text-[10px] font-num text-slate-400">${item.date}</span>
+              </div>
+              ${item.reason ? `<p class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHtml(item.reason)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-extrabold font-num ${item.type === 'bonus' ? 'text-emerald-400' : 'text-rose-400'}">
+                ${typeMeta.sign}${fmtRs(item.amount)}
+              </span>
+              <button onclick="editAdjustment('${item.id}')" class="p-1.5 rounded-lg bg-slate-800 text-cyan-300 hover:bg-slate-700">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteAdjustment('${item.id}')" class="p-1.5 rounded-lg bg-slate-800 text-rose-400 hover:bg-slate-700">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ================= TAB 3: PAYSHEET (A4 PDF) =================
+    function renderPaysheets() {
+      const monthStr = document.getElementById('global-salary-month').value;
+      const selected = document.getElementById('paysheet-employee').value || 'all';
+      const targetEmployees = selected === 'all'
+        ? state.employees
+        : state.employees.filter(e => e.id === selected);
+
+      const container = document.getElementById('print-area');
+      if (targetEmployees.length === 0) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">පෙන්වීමට සේවකයින් නොමැත.</div>`;
+        return;
+      }
+
+      container.innerHTML = targetEmployees.map((emp, idx) => {
+        const c = calculateEmployeeCycle(emp, monthStr);
+        const isLast = idx === targetEmployees.length - 1;
+        return `
+          <div class="a4-sheet ${!isLast ? 'page-break' : ''} bg-white text-slate-900 rounded-2xl p-5 shadow-xl border border-slate-200 max-w-2xl mx-auto">
+            <!-- Header -->
+            <div class="flex items-start justify-between border-b-2 border-slate-800 pb-3 mb-4">
+              <div>
+                <h2 class="text-xl font-black tracking-tight text-slate-900">${SHOP_INFO.name}</h2>
+                <p class="text-xs text-slate-600">${SHOP_INFO.address}</p>
+                <p class="text-xs font-num font-semibold text-slate-700">Tel: ${SHOP_INFO.phone}</p>
+              </div>
+              <div class="text-right">
+                <span class="inline-block px-2.5 py-1 rounded bg-slate-900 text-white text-[10px] font-bold uppercase tracking-wider">PAYSLIP</span>
+                <p class="text-xs font-num font-bold text-slate-800 mt-1">${monthStr}</p>
+                <p class="text-[10px] font-num text-slate-500">${c.start} to ${c.end}</p>
+              </div>
+            </div>
+
+            <!-- Employee Details -->
+            <div class="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3 mb-4 text-xs">
+              <div>
+                <span class="text-slate-500 block text-[10px]">සේවකයාගේ නම (Employee)</span>
+                <span class="font-bold text-slate-900 text-sm">${escapeHtml(emp.name)}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-slate-500 block text-[10px]">තනතුර (Role)</span>
+                <span class="font-semibold text-slate-800">${escapeHtml(emp.role || 'Staff')}</span>
+              </div>
+            </div>
+
+            <!-- Earnings Table -->
+            <table class="w-full text-xs border-collapse mb-4">
+              <thead>
+                <tr class="bg-slate-800 text-white">
+                  <th class="text-left p-2 rounded-tl">විස්තරය (Description)</th>
+                  <th class="text-center p-2">දින / ගාස්තුව</th>
+                  <th class="text-right p-2 rounded-tr">මුදල (Rs.)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 border-b border-slate-300">
+                <tr>
+                  <td class="p-2 font-medium">Full Day පැමිණීම</td>
+                  <td class="p-2 text-center font-num">${c.fullDays} × ${fmtRs(c.fullRate)}</td>
+                  <td class="p-2 text-right font-num font-semibold">${fmtRs(c.fullDays * c.fullRate)}</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-medium">Half Day පැමිණීම</td>
+                  <td class="p-2 text-center font-num">${c.halfDays} × ${fmtRs(c.halfRate)}</td>
+                  <td class="p-2 text-right font-num font-semibold">${fmtRs(c.halfDays * c.halfRate)}</td>
+                </tr>
+                ${c.bonuses > 0 ? `
+                <tr class="text-emerald-700 bg-emerald-50/60">
+                  <td class="p-2 font-semibold">බෝනස් (Bonus)</td>
+                  <td class="p-2 text-center text-[10px]">${c.bonusItems.map(b => escapeHtml(b.reason || 'Bonus')).join(', ')}</td>
+                  <td class="p-2 text-right font-num font-bold">+ ${fmtRs(c.bonuses)}</td>
+                </tr>` : ''}
+                <tr class="bg-slate-100 font-bold">
+                  <td class="p-2" colspan="2">දළ වැටුප (Gross Earnings)</td>
+                  <td class="p-2 text-right font-num">${fmtRs(c.gross)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Conditional Deductions & Advances Section (ONLY shown if > 0) -->
+            ${(c.deductions > 0 || c.advances > 0) ? `
+            <div class="mb-4">
+              <h4 class="text-[11px] font-bold text-rose-700 uppercase mb-1.5">අඩු කිරීම් සහ අත්තිකාරම් (Deductions &amp; Advances)</h4>
+              <table class="w-full text-xs border-collapse border border-rose-200">
+                <tbody class="divide-y divide-rose-100">
+                  ${c.deductionItems.map(d => `
+                    <tr class="bg-rose-50/50">
+                      <td class="p-1.5 text-slate-800">අඩු කිරීම: ${escapeHtml(d.reason || '-')} <span class="text-[10px] font-num text-slate-500">(${d.date})</span></td>
+                      <td class="p-1.5 text-right font-num font-semibold text-rose-700">- ${fmtRs(d.amount)}</td>
+                    </tr>`).join('')}
+                  ${c.advanceItems.map(a => `
+                    <tr class="bg-amber-50/60">
+                      <td class="p-1.5 text-slate-800">අත්තිකාරම්: ${escapeHtml(a.reason || 'Advance')} <span class="text-[10px] font-num text-slate-500">(${a.date})</span></td>
+                      <td class="p-1.5 text-right font-num font-semibold text-amber-700">- ${fmtRs(a.amount)}</td>
+                    </tr>`).join('')}
+                  <tr class="bg-rose-100 font-bold text-rose-900">
+                    <td class="p-1.5">මුළු අඩු කිරීම් (Total Deductions)</td>
+                    <td class="p-1.5 text-right font-num">- ${fmtRs(c.totalDeduct)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>` : ''}
+
+            <!-- Net Salary Box -->
+            <div class="flex items-center justify-between bg-slate-900 text-white rounded-xl px-4 py-3 mb-6">
+              <span class="text-sm font-bold">ශුද්ධ වැටුප (Net Salary)</span>
+              <span class="text-xl font-black font-num">${fmtRs(c.net)}</span>
+            </div>
+
+            <!-- Signatures -->
+            <div class="grid grid-cols-2 gap-8 pt-6 text-center text-[11px] text-slate-600">
+              <div class="border-t border-slate-400 pt-1">ආයතන ප්‍රධානියාගේ අත්සන (Authorized)</div>
+              <div class="border-t border-slate-400 pt-1">සේවකයාගේ අත්සන (Employee)</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ================= TAB 4: SUMMARY & CHART =================
+    function renderSummaryTab() {
+      const monthStr = document.getElementById('global-salary-month').value;
+      const calcs = state.employees.map(emp => calculateEmployeeCycle(emp, monthStr));
+
+      const labels = calcs.map(c => c.emp.name);
+      const dataVals = calcs.map(c => Math.max(0, c.net));
+      const palette = ['#06b6d4', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e', '#3b82f6', '#ec4899'];
+
+      const canvas = document.getElementById('salaryChart');
+      if (salaryChartInstance) salaryChartInstance.destroy();
+      if (canvas && typeof Chart !== 'undefined') {
+        salaryChartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data: dataVals,
+              backgroundColor: palette.slice(0, Math.max(labels.length, 1)),
+              borderColor: '#0f172a',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#e2e8f0', font: { size: 11, family: 'Inter, Noto Sans Sinhala' } }
+              },
+              tooltip: {
+                callbacks: {
+                  label: ctx => ` ${ctx.label}: ${fmtRs(ctx.parsed)}`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      const list = document.getElementById('summary-breakdown-list');
+      if (calcs.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">සේවකයින් නොමැත.</p>`;
+        return;
+      }
+
+      list.innerHTML = calcs.map(c => `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-white">${escapeHtml(c.emp.name)}</h4>
+            <p class="text-[11px] font-num text-slate-400">
+              F:${c.fullDays} | H:${c.halfDays} | A:${c.absentDays}
+              ${c.totalDeduct > 0 ? ` • <span class="text-rose-400">-${fmtRs(c.totalDeduct)}</span>` : ''}
+            </p>
+          </div>
+          <div class="text-right">
+            <span class="block text-sm font-extrabold font-num text-emerald-400">${fmtRs(c.net)}</span>
+            <span class="text-[10px] font-num text-slate-500">Gross: ${fmtRs(c.gross)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ================= TAB 5: EMPLOYEES =================
+    function saveEmployee(e) {
+      e.preventDefault();
+      const editId = document.getElementById('emp-edit-id').value;
+      const name = document.getElementById('emp-name').value.trim();
+      const role = document.getElementById('emp-role').value.trim() || 'Staff';
+      const phone = document.getElementById('emp-phone').value.trim();
+      const fullRate = Number(document.getElementById('emp-full-rate').value) || 0;
+      const halfRate = Number(document.getElementById('emp-half-rate').value) || 0;
+
+      if (!name) return;
+
+      if (editId) {
+        const idx = state.employees.findIndex(emp => emp.id === editId);
+        if (idx !== -1) state.employees[idx] = { id: editId, name, role, phone, fullRate, halfRate };
+        showToast('සේවක විස්තර යාවත්කාලීන කළා');
+      } else {
+        state.employees.push({ id: 'emp_' + Date.now(), name, role, phone, fullRate, halfRate });
+        showToast('නව සේවකයා සුරකින ලදී');
+      }
+
+      saveState();
+      resetEmpForm();
+      refreshAll();
+    }
+
+    function editEmployee(id) {
+      const emp = state.employees.find(e => e.id === id);
+      if (!emp) return;
+      document.getElementById('emp-edit-id').value = emp.id;
+      document.getElementById('emp-name').value = emp.name;
+      document.getElementById('emp-role').value = emp.role || '';
+      document.getElementById('emp-phone').value = emp.phone || '';
+      document.getElementById('emp-full-rate').value = emp.fullRate;
+      document.getElementById('emp-half-rate').value = emp.halfRate;
+      document.getElementById('emp-form-title').textContent = 'සේවක විස්තර සංස්කරණය';
+      document.getElementById('emp-submit-text').textContent = 'යාවත්කාලීන කරන්න';
+      document.getElementById('emp-cancel-edit').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteEmployee(id) {
+      state.employees = state.employees.filter(e => e.id !== id);
+      saveState();
+      refreshAll();
+      showToast('සේවකයා ඉවත් කරන ලදී', 'bg-rose-600');
+    }
+
+    function resetEmpForm() {
+      document.getElementById('emp-edit-id').value = '';
+      document.getElementById('emp-name').value = '';
+      document.getElementById('emp-role').value = '';
+      document.getElementById('emp-phone').value = '';
+      document.getElementById('emp-full-rate').value = '';
+      document.getElementById('emp-half-rate').value = '';
+      document.getElementById('emp-form-title').innerHTML = '<i data-lucide="user-plus" class="w-4 h-4 text-cyan-400"></i> නව සේවකයෙකු ලියාපදිංචි කරන්න';
+      document.getElementById('emp-submit-text').textContent = 'සේවකයා සුරකින්න';
+      document.getElementById('emp-cancel-edit').classList.add('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderEmployeesList() {
+      document.getElementById('emp-count-badge').textContent = state.employees.length;
+      const list = document.getElementById('employee-list');
+      if (state.employees.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">ලියාපදිංචි සේවකයින් නොමැත.</p>`;
+        return;
+      }
+      list.innerHTML = state.employees.map(emp => `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h4 class="text-sm font-bold text-white truncate">${escapeHtml(emp.name)} <span class="text-[10px] font-normal text-slate-400">(${escapeHtml(emp.role || 'Staff')})</span></h4>
+            <p class="text-[11px] font-num text-slate-400">Full: <span class="text-cyan-300">${fmtRs(emp.fullRate)}</span> | Half: <span class="text-amber-300">${fmtRs(emp.halfRate)}</span></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="editEmployee('${emp.id}')" class="p-1.5 rounded-lg bg-slate-800 text-cyan-300 hover:bg-slate-700">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="deleteEmployee('${emp.id}')" class="p-1.5 rounded-lg bg-slate-800 text-rose-400 hover:bg-slate-700">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ================= BACKUP / RESTORE =================
+    function openBackupModal() {
+      document.getElementById('backup-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeBackupModal() {
+      document.getElementById('backup-modal').classList.add('hidden');
+    }
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lampu_light_backup_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup Download විය');
+    }
+    function importBackupJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.employees)) {
+            state = parsed;
+            saveState();
+            refreshAll();
+            closeBackupModal();
+            showToast('Backup Restore සාර්ථකයි!');
+          } else {
+            showToast('වැරදි Backup ගොනුවක්!', 'bg-rose-600');
+          }
+        } catch (err) {
+          showToast('ගොනුව කියවීමේ දෝෂයක්!', 'bg-rose-600');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ================= INIT =================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('global-salary-month').value = getDefaultSalaryMonth();
+      document.getElementById('att-date').value = getTodayISO();
+      document.getElementById('adj-date').value = getTodayISO();
+      switchTab('attendance');
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
